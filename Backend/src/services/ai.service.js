@@ -75,7 +75,7 @@ async function generatePdfFromHtml(htmlContent) {
     })
     try {
         const page = await browser.newPage()
-        await page.setContent(htmlContent, { waitUntil: "networkidle0" })
+        await page.setContent(htmlContent, { waitUntil: "load", timeout: 30000 })
 
         const pdfBuffer = await page.pdf({
             format: "A4",

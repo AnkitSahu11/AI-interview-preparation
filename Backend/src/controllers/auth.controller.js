@@ -3,9 +3,23 @@ const bcrypt = require("bcryptjs")
 const jwt = require("jsonwebtoken")
 const tokenBlacklistModel = require("../models/blacklist.model")
 
+const isProduction = process.env.NODE_ENV === "production"
+
 const cookieOptions = {
     httpOnly: true,
-    sameSite: "lax"
+    sameSite: isProduction ? "none" : "lax",
+    secure: isProduction
+}
+
+function signAuthToken(user) {
+    if (!process.env.JWT_SECRET) {
+        throw new Error("JWT_SECRET environment variable is not set")
+    }
+    return jwt.sign(
+        { id: user._id, username: user.username },
+        process.env.JWT_SECRET,
+        { expiresIn: "1d" }
+    )
 }
 
 /**
@@ -17,7 +31,11 @@ async function registerUserController(req, res) {
     try {
         const { username, email, password } = req.body || {}
 
-        if (!username?.trim() || !email?.trim() || !password) {
+        if (
+            typeof username !== "string" || !username.trim() ||
+            typeof email !== "string" || !email.trim() ||
+            typeof password !== "string" || !password
+        ) {
             return res.status(400).json({
                 message: "Please provide username, email and password"
             })
@@ -44,11 +62,7 @@ async function registerUserController(req, res) {
             password: hash
         })
 
-        const token = jwt.sign(
-            { id: user._id, username: user.username },
-            process.env.JWT_SECRET,
-            { expiresIn: "1d" }
-        )
+        const token = signAuthToken(user)
 
         res.cookie("token", token, cookieOptions)
 
@@ -82,7 +96,10 @@ async function loginUserController(req, res) {
     try {
         const { email, password } = req.body || {}
 
-        if (!email?.trim() || !password) {
+        if (
+            typeof email !== "string" || !email.trim() ||
+            typeof password !== "string" || !password
+        ) {
             return res.status(400).json({
                 message: "Please provide email and password"
             })
@@ -104,11 +121,7 @@ async function loginUserController(req, res) {
             })
         }
 
-        const token = jwt.sign(
-            { id: user._id, username: user.username },
-            process.env.JWT_SECRET,
-            { expiresIn: "1d" }
-        )
+        const token = signAuthToken(user)
 
         res.cookie("token", token, cookieOptions)
         return res.status(200).json({
@@ -134,7 +147,7 @@ async function loginUserController(req, res) {
  */
 async function logoutUserController(req, res) {
     try {
-        const token = req.cookies.token
+        const token = req.cookies?.token
 
         if (token) {
             await tokenBlacklistModel.create({ token })

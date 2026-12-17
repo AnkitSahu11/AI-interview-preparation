@@ -5,7 +5,7 @@ const tokenBlacklistModel = require("../models/blacklist.model")
 
 async function authUser(req, res, next) {
 
-    const token = req.cookies.token
+    const token = req.cookies?.token
 
     if (!token) {
         return res.status(401).json({
@@ -22,6 +22,10 @@ async function authUser(req, res, next) {
             return res.status(401).json({
                 message: "Token is invalid."
             })
+        }
+
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET environment variable is not set")
         }
 
         const decoded = jwt.verify(token, process.env.JWT_SECRET)

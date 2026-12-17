@@ -1,38 +1,75 @@
-import React, { useState, useRef } from 'react'
+import React, { useState } from 'react'
 import "../style/home.scss"
 import { useInterview } from '../hooks/useInterview.js'
 import { useNavigate } from 'react-router'
+
+const MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024
 
 const Home = () => {
 
     const { loading, error, setError, generateReport, reports } = useInterview()
     const [ jobDescription, setJobDescription ] = useState("")
     const [ selfDescription, setSelfDescription ] = useState("")
-    const [ selectedFileName, setSelectedFileName ] = useState("")
-    const resumeInputRef = useRef()
+    const [ selectedFile, setSelectedFile ] = useState(null)
+    const [ isDragging, setIsDragging ] = useState(false)
 
     const navigate = useNavigate()
 
-    const handleFileChange = (e) => {
-        const file = e.target.files?.[0]
-        setSelectedFileName(file ? file.name : "")
+    const selectResumeFile = (file) => {
+        if (!file) {
+            setSelectedFile(null)
+            return
+        }
+
+        const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
+        if (!isPdf) {
+            setSelectedFile(null)
+            setError("Only PDF files are allowed for resume upload.")
+            return
+        }
+
+        if (file.size > MAX_RESUME_SIZE_BYTES) {
+            setSelectedFile(null)
+            setError("Resume file size must be 5MB or less.")
+            return
+        }
+
+        setSelectedFile(file)
         if (error) setError(null)
     }
 
-    const handleGenerateReport = async () => {
-        const resumeFile = resumeInputRef.current?.files?.[0]
+    const handleFileChange = (e) => {
+        selectResumeFile(e.target.files?.[0])
+    }
 
+    const handleDragOver = (e) => {
+        e.preventDefault()
+        setIsDragging(true)
+    }
+
+    const handleDragLeave = (e) => {
+        e.preventDefault()
+        setIsDragging(false)
+    }
+
+    const handleDrop = (e) => {
+        e.preventDefault()
+        setIsDragging(false)
+        selectResumeFile(e.dataTransfer.files?.[0])
+    }
+
+    const handleGenerateReport = async () => {
         if (!jobDescription.trim()) {
             setError("Please enter a target job description.")
             return
         }
 
-        if (!resumeFile && !selfDescription.trim()) {
+        if (!selectedFile && !selfDescription.trim()) {
             setError("Please upload a PDF resume or provide a quick self-description.")
             return
         }
 
-        const data = await generateReport({ jobDescription, selfDescription, resumeFile })
+        const data = await generateReport({ jobDescription, selfDescription, resumeFile: selectedFile })
         if (data?._id) {
             navigate(`/interview/${data._id}`)
         }
@@ -41,7 +78,7 @@ const Home = () => {
     if (loading) {
         return (
             <main className='loading-screen'>
-                <h1>Loading your interview plan...</h1>
+                <h1>Generating your interview plan...</h1>
             </main>
         )
     }
@@ -76,7 +113,10 @@ const Home = () => {
                         </div>
                         <textarea
                             value={jobDescription}
-                            onChange={(e) => { setJobDescription(e.target.value) }}
+                            onChange={(e) => {
+                                setJobDescription(e.target.value)
+                                if (error) setError(null)
+                            }}
                             className='panel__textarea'
                             placeholder={`Paste the full job description here...\ne.g. 'Senior Frontend Engineer at Google requires proficiency in React, TypeScript, and large-scale system design...'`}
                             maxLength={5000}
@@ -102,16 +142,20 @@ const Home = () => {
                                 Upload Resume
                                 <span className='badge badge--best'>Best Results</span>
                             </label>
-                            <label className='dropzone' htmlFor='resume'>
+                            <label
+                                className={`dropzone ${isDragging ? 'dropzone--active' : ''}`}
+                                htmlFor='resume'
+                                onDragOver={handleDragOver}
+                                onDragLeave={handleDragLeave}
+                                onDrop={handleDrop}>
                                 <span className='dropzone__icon'>
                                     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" /></svg>
                                 </span>
                                 <p className='dropzone__title'>
-                                    {selectedFileName || "Click to upload or drag & drop"}
+                                    {selectedFile?.name || "Click to upload or drag & drop"}
                                 </p>
                                 <p className='dropzone__subtitle'>PDF only (Max 5MB)</p>
                                 <input
-                                    ref={resumeInputRef}
                                     onChange={handleFileChange}
                                     hidden
                                     type='file'
@@ -130,7 +174,10 @@ const Home = () => {
                             <label className='section-label' htmlFor='selfDescription'>Quick Self-Description</label>
                             <textarea
                                 value={selfDescription}
-                                onChange={(e) => { setSelfDescription(e.target.value) }}
+                                onChange={(e) => {
+                                    setSelfDescription(e.target.value)
+                                    if (error) setError(null)
+                                }}
                                 id='selfDescription'
                                 name='selfDescription'
                                 className='panel__textarea panel__textarea--short'

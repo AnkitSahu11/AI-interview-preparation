@@ -20,6 +20,12 @@ async function generateInterViewReportController(req, res) {
     try {
         const { selfDescription = "", jobDescription = "" } = req.body || {}
 
+        if (typeof jobDescription !== "string" || typeof selfDescription !== "string") {
+            return res.status(400).json({
+                message: "Job description and self description must be text."
+            })
+        }
+
         if (!jobDescription.trim()) {
             return res.status(400).json({
                 message: "Job description is required."
@@ -151,7 +157,7 @@ async function generateResumePdfController(req, res) {
             "Content-Disposition": `attachment; filename=resume_${interviewReportId}.pdf`
         })
 
-        return res.send(pdfBuffer)
+        return res.send(Buffer.from(pdfBuffer))
     } catch (err) {
         console.error("Error generating resume PDF:", err)
         return res.status(500).json({

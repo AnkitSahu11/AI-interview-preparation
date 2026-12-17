@@ -12,7 +12,6 @@ export const useAuth = () => {
     const { user, setUser, loading, setLoading } = context;
 
     const handleLogin = async ({ email, password }) => {
-        setLoading(true);
         try {
             const data = await login({ email, password });
             setUser(data.user);
@@ -20,13 +19,10 @@ export const useAuth = () => {
         } catch (err) {
             const message = err.response?.data?.message || "Failed to login. Please try again.";
             throw new Error(message);
-        } finally {
-            setLoading(false);
         }
     };
 
     const handleRegister = async ({ username, email, password }) => {
-        setLoading(true);
         try {
             const data = await register({ username, email, password });
             setUser(data.user);
@@ -34,8 +30,6 @@ export const useAuth = () => {
         } catch (err) {
             const message = err.response?.data?.message || "Failed to register. Please try again.";
             throw new Error(message);
-        } finally {
-            setLoading(false);
         }
     };
 

@@ -12,6 +12,7 @@ export const useInterview = () => {
     }
 
     const { loading, setLoading, report, setReport, reports, setReports } = context;
+    const [reportsLoading, setReportsLoading] = useState(false);
     const [error, setError] = useState(null);
     const [pdfLoading, setPdfLoading] = useState(false);
 
@@ -49,7 +50,7 @@ export const useInterview = () => {
     }, [setLoading, setReport]);
 
     const getReports = useCallback(async () => {
-        setLoading(true);
+        setReportsLoading(true);
         setError(null);
         try {
             const response = await getAllInterviewReports();
@@ -60,9 +61,9 @@ export const useInterview = () => {
             setError(message);
             return [];
         } finally {
-            setLoading(false);
+            setReportsLoading(false);
         }
-    }, [setLoading, setReports]);
+    }, [setReports]);
 
     const getResumePdf = useCallback(async (interviewReportId) => {
         setPdfLoading(true);
@@ -78,7 +79,18 @@ export const useInterview = () => {
             link.remove();
             window.URL.revokeObjectURL(url);
         } catch (err) {
-            const message = err.response?.data?.message || "Failed to generate resume PDF.";
+            let message = "Failed to generate resume PDF.";
+            const data = err.response?.data;
+            if (data instanceof Blob) {
+                try {
+                    const parsed = JSON.parse(await data.text());
+                    if (parsed?.message) message = parsed.message;
+                } catch {
+                    // Ignore JSON parse errors on non-JSON blob responses
+                }
+            } else if (data?.message) {
+                message = data.message;
+            }
             setError(message);
         } finally {
             setPdfLoading(false);
@@ -93,5 +105,5 @@ export const useInterview = () => {
         }
     }, [interviewId, getReportById, getReports]);
 
-    return { loading, pdfLoading, error, setError, report, reports, generateReport, getReportById, getReports, getResumePdf };
+    return { loading, reportsLoading, pdfLoading, error, setError, report, reports, generateReport, getReportById, getReports, getResumePdf };
 };
